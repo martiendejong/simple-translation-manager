@@ -317,6 +317,22 @@ class LanguageSwitcher extends \WP_Widget {
 
     private static function get_language_url($lang_code, $base_url) {
         if (Settings::is_url_routing_enabled()) {
+            // Op een enkel bericht/pagina: bouw de URL van het bericht zelf (met
+            // vertaalde slug), zoals ook hreflang doet. Uit de huidige URL afleiden
+            // geeft een dode of omgeleide link zodra de slug per taal verschilt
+            // (bv. /algemene-voorwaarden/ <-> /en/terms-and-conditions/).
+            $post = is_singular() ? get_queried_object() : null;
+            if ($post instanceof \WP_Post) {
+                $query     = wp_parse_url($base_url, PHP_URL_QUERY);
+                $query     = $query ? '?' . $query : '';
+                $permalink = Frontend::get_base_permalink($post);
+                if ($lang_code === Settings::get_default_language()) {
+                    $sep = $query !== '' ? '&' : '?';
+                    return $permalink . $query . $sep . 'lang=' . rawurlencode($lang_code);
+                }
+                return Frontend::localize_permalink($permalink, $post, $lang_code) . $query;
+            }
+
             // De default-taal heeft géén taal-prefix: de rewrite-regels worden
             // alleen voor niet-default talen gegenereerd (stm_rewrite_rules_array
             // slaat de default over), dus een /nl/-link zou op WordPress'
